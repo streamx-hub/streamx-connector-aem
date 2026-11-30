@@ -9,6 +9,7 @@ import javax.jcr.Session;
 import javax.jcr.nodetype.NodeType;
 import javax.jcr.nodetype.NodeTypeManager;
 import org.apache.jackrabbit.JcrConstants;
+import org.apache.sling.api.resource.Resource;
 import org.apache.sling.api.resource.ResourceResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,11 +23,11 @@ public final class ResourcePrimaryNodeTypeChecker {
   }
 
   public static boolean isAsset(ResourceInfo resource, ResourceResolver resourceResolver) {
-    return hasPrimaryNodeType(resource, DamConstants.NT_DAM_ASSET, resourceResolver);
+    return hasPrimaryNodeType(resource, DamConstants.NT_DAM_ASSET, resourceResolver, true);
   }
 
   public static boolean isPage(ResourceInfo resource, ResourceResolver resourceResolver) {
-    boolean isPage = hasPrimaryNodeType(resource, NameConstants.NT_PAGE, resourceResolver);
+    boolean isPage = hasPrimaryNodeType(resource, NameConstants.NT_PAGE, resourceResolver, false);
     LOG.trace(
         "Is {} a page? Answer: {}",
         resource.getPath(), isPage
@@ -49,8 +50,19 @@ public final class ResourcePrimaryNodeTypeChecker {
     return resourcePath.startsWith("/content/experience-fragments");
   }
 
-  private static boolean hasPrimaryNodeType(ResourceInfo resourceInfo, @NotNull String expectedPrimaryNodeType, ResourceResolver resourceResolver) {
+  private static boolean hasPrimaryNodeType(
+      ResourceInfo resourceInfo,
+      @NotNull String expectedPrimaryNodeType,
+      ResourceResolver resourceResolver,
+      boolean resolveMissingType
+  ) {
     String actualPrimaryNodeType = resourceInfo.getProperty(JcrConstants.JCR_PRIMARYTYPE);
+    if (actualPrimaryNodeType == null && resolveMissingType) {
+      Resource resource = resourceResolver.getResource(resourceInfo.getPath());
+      if (resource != null) {
+        actualPrimaryNodeType = resource.getValueMap().get(JcrConstants.JCR_PRIMARYTYPE, String.class);
+      }
+    }
     if (actualPrimaryNodeType == null) {
       return false;
     }
